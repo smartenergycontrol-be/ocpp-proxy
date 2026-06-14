@@ -1,18 +1,13 @@
 # Home Assistant add-on Dockerfile
-ARG BUILD_FROM=ghcr.io/home-assistant/amd64-base:latest
+ARG BUILD_FROM=ghcr.io/home-assistant/base-python:3.14-alpine3.23
 FROM ${BUILD_FROM}
 
 # Set shell for add-on compatibility
 SHELL ["/bin/bash", "-o", "pipefail", "-c"]
 
-# Install system dependencies and Python packages
+# Install build dependencies and install application dependencies
 RUN \
-    apk add --no-cache \
-        python3 \
-        py3-pip \
-        py3-setuptools \
-        py3-wheel \
-    && apk add --no-cache --virtual .build-dependencies \
+    apk add --no-cache --virtual .build-dependencies \
         gcc \
         musl-dev \
         python3-dev
@@ -22,13 +17,11 @@ WORKDIR /app
 COPY src/ ./src/
 COPY pyproject.toml poetry.lock* ./
 
-# Install Python dependencies with break-system-packages flag
+# Install Poetry and production dependencies only
 RUN \
-    pip3 install --break-system-packages \
-        "ocpp>=2.0.0" \
-        "aiohttp>=3.9.0" \
-        "websockets>=12.0" \
-        "PyYAML>=6.0.0" \
+    pip3 install --no-cache-dir poetry \
+    && poetry config virtualenvs.create false \
+    && poetry install --no-root --only main --no-interaction --no-ansi \
     && apk del .build-dependencies
 
 # Copy and setup run script
